@@ -168,3 +168,5 @@ Sekunden. Gladys fragt die Geräte nie selbst ab.
   zwischen den Builds geändert. Die Integration liest das lange Format der
   neuen Builds und das kurze der älteren; sag uns, wenn deins abweicht.
 - Tomato und andere Firmwares werden nicht unterstützt.
+- Antwortet die WLAN-Seite eines Routers, der eine hatte, nicht mehr, wartet
+  die Anwesenheit (niemand wird abwesend), bis sie wieder antwortet.

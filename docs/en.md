@@ -157,3 +157,5 @@ few seconds. Gladys is never asked to poll the devices.
   across builds. The integration reads both the long format of the recent
   builds and the short one of the older ones; tell us if yours differs.
 - Tomato and other firmwares are not supported.
+- If the Wi-Fi page of a router that had one stops answering, the presence
+  waits (nobody is sent away) until it answers again.

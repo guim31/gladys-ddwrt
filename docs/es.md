@@ -169,3 +169,5 @@ cada pocos segundos. Gladys nunca consulta los dispositivos por sí misma.
   versiones recientes y el corto de las antiguas; avísenos si el suyo es
   distinto.
 - Tomato y otros firmwares no son compatibles.
+- Si la página Wi-Fi de un router que la tenía deja de responder, la
+  presencia espera (nadie pasa a ausente) hasta que vuelva a responder.

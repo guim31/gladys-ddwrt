@@ -166,3 +166,5 @@ appareils.
   récentes et le format court des anciennes ; signalez-nous si le vôtre
   diffère.
 - Tomato et les autres firmwares ne sont pas pris en charge.
+- Si la page Wi-Fi d'un routeur qui en avait une ne répond plus, la présence
+  attend (personne n'est déclaré absent) qu'elle réponde de nouveau.

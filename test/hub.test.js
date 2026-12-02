@@ -286,3 +286,15 @@ test('the WAN gateway of the ARP table is no client', async (t) => {
   const w = await world(t, { router, config: baseConfig({ presence_arp: true }) });
   assert.ok(!w.fake.discoveredDevices.some((d) => d.name.includes('02:AA:BB')));
 });
+
+test('a counter reset (new PPPoE session) gives no rate, not a fake spike', async (t) => {
+  const w = await world(t);
+  await createAll(w);
+  const download = ids(w.gladys).router().feature('wan_download');
+  await later(w, 1);
+  const count = () => w.fake.states.filter((s) => s.device_feature_external_id === download).length;
+  const before = count();
+  w.router.model.netdev.rx = 1000;
+  await later(w, 1);
+  assert.equal(count(), before, 'nothing published for that sample');
+});

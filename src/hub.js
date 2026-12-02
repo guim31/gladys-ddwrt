@@ -467,7 +467,12 @@ export class DdwrtHub {
     const now = reading.at;
     const before = this.snapshot.wan;
     if (reading.wan === null && reading.gaps.some((gap) => gap.what === 'internet')) {
-      // The Internet page did not answer this time: the WAN stays as it was.
+      // The Internet page did not answer this time: the link stays as it
+      // was, the rates are unknown.
+      if (this.snapshot.wan) {
+        this.snapshot.wan = { ...this.snapshot.wan, download: null, upload: null };
+      }
+      this.counters = null;
       return;
     }
     const wan = reading.wan;
@@ -489,13 +494,12 @@ export class DdwrtHub {
       if (counters && previous) {
         const seconds = (now - previous.at) / 1000;
         // /proc/net/dev counters are 32 bits on many routers: one wrap is
-        // read as such when it gives a plausible rate.
+        // read as such.
         const delta = (after, before) => {
           const raw = after - before;
           const wrapped = raw + 2 ** 32;
-          return raw < 0 && before < 2 ** 32 && (wrapped * 8) / seconds / 1e6 < 10_000
-            ? wrapped
-            : raw;
+          // A real wrap starts near the top; a reset (new PPPoE session) does not.
+          return raw < 0 && before < 2 ** 32 && before >= 2 ** 32 - 2 ** 28 ? wrapped : raw;
         };
         const rx = delta(counters.rxBytes, previous.rx);
         const tx = delta(counters.txBytes, previous.tx);
