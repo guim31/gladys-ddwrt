@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
 ### Added
 
 - DD-WRT routers and access points, read locally from the status pages of the
@@ -25,3 +27,6 @@ the notes of the version's GitHub Release.
   home.
 - A "Test the connection" action with a report; failures shown in red.
 - English, French, German and Spanish everywhere.
+
+[Unreleased]: https://github.com/guim31/gladys-ddwrt/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-ddwrt/releases/tag/v1.0.0
