@@ -1,0 +1,32 @@
+{
+  "comment": "An older DD-WRT build on a Broadcom router (short active_wireless format, 10 fields, no ARP interface), PPPoE WAN. Values invented, addresses from the documentation ranges.",
+  "format": "short",
+  "lanMac": "02:00:5E:20:00:01",
+  "lanIp": "192.0.2.254",
+  "wan": { "proto": "pppoe", "ip": "203.0.113.45", "ifname": "ppp0" },
+  "uptimeSeconds": 2520,
+  "load": [0.31, 0.22, 0.15],
+  "stations": [
+    { "mac": "02:11:22:33:55:01", "ifname": "eth1", "signal": -58, "noise": -91 },
+    { "mac": "02:11:22:33:55:02", "ifname": "wl0.1", "signal": -81, "noise": -91 }
+  ],
+  "leases": [
+    {
+      "hostname": "tablet",
+      "ip": "192.0.2.150",
+      "mac": "02:11:22:33:55:01",
+      "expires": "05:12:44"
+    },
+    {
+      "hostname": "guest-phone",
+      "ip": "192.0.2.151",
+      "mac": "02:11:22:33:55:02",
+      "expires": "05:30:00"
+    }
+  ],
+  "arp": [
+    { "hostname": "tablet", "ip": "192.0.2.150", "mac": "02:11:22:33:55:01" },
+    { "hostname": "printer", "ip": "192.0.2.20", "mac": "02:11:22:33:55:20" }
+  ],
+  "netdev": { "rx": 5123456789, "tx": 712345678 }
+}

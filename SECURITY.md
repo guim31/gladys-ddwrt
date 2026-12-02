@@ -30,6 +30,18 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- **Secrets**: the login and password of the router's web interface, kept by
+  Gladys in the integration configuration. They are sent to the router only,
+  as HTTP basic authentication, and never logged. Prefer HTTPS: over HTTP the
+  password travels in clear on the local network.
+- **Stored in `/data`**: `ddwrt-state.json`, the MAC addresses already seen on
+  the network (for the "unknown device connected" trigger). Nothing else.
+- **Network**: requests to the configured router address only (GET of its
+  status pages). No cloud, no other host; nothing is ever written to the
+  router.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
 and the third-party services and devices the integration talks to.

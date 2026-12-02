@@ -1,0 +1,36 @@
+{
+  "comment": "A DD-WRT build of 2024 on an Atheros router (ath9k/ath10k, long active_wireless format, 21 fields), DHCP WAN. Values invented, addresses from the documentation ranges.",
+  "format": "long",
+  "lanMac": "02:00:5E:10:00:01",
+  "lanIp": "192.0.2.1",
+  "wan": { "proto": "dhcp", "ip": "198.51.100.23", "ifname": "eth0" },
+  "uptimeSeconds": 273840,
+  "load": [0.08, 0.03, 0.01],
+  "stations": [
+    { "mac": "02:11:22:33:44:01", "radio": "", "ifname": "wlan0", "signal": -52, "noise": -95 },
+    { "mac": "02:11:22:33:44:02", "radio": "", "ifname": "wlan1", "signal": -67, "noise": -92 },
+    { "mac": "02:11:22:33:44:03", "radio": "", "ifname": "wlan1.1", "signal": -74, "noise": -92 }
+  ],
+  "leases": [
+    {
+      "hostname": "phone-alice",
+      "ip": "192.0.2.101",
+      "mac": "02:11:22:33:44:01",
+      "expires": "23:41:07"
+    },
+    {
+      "hostname": "laptop-bob",
+      "ip": "192.0.2.102",
+      "mac": "02:11:22:33:44:02",
+      "expires": "1 day 00:00:00"
+    },
+    { "hostname": "*", "ip": "192.0.2.103", "mac": "02:11:22:33:44:03", "expires": "12:00:00" },
+    { "hostname": "nas", "ip": "192.0.2.10", "mac": "02:11:22:33:44:10", "expires": "Static" }
+  ],
+  "arp": [
+    { "hostname": "phone-alice", "ip": "192.0.2.101", "mac": "02:11:22:33:44:01", "ifname": "br0" },
+    { "hostname": "nas", "ip": "192.0.2.10", "mac": "02:11:22:33:44:10", "ifname": "br0" },
+    { "hostname": "*", "ip": "198.51.100.1", "mac": "02:AA:BB:CC:DD:01", "ifname": "eth0" }
+  ],
+  "netdev": { "rx": 812345678, "tx": 98765432 }
+}

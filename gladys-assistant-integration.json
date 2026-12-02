@@ -1,177 +1,731 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "DD-WRT",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "DD-WRT routers: presence of your devices, Wi-Fi signal, WAN link and rates, router uptime.",
+    "fr": "Routeurs DD-WRT : présence des appareils, signal Wi-Fi, lien et débits WAN, temps de fonctionnement.",
+    "de": "DD-WRT-Router: Anwesenheit deiner Geräte, WLAN-Signal, WAN-Verbindung und Raten, Betriebszeit.",
+    "es": "Routers DD-WRT: presencia de dispositivos, señal Wi-Fi, enlace y caudal WAN, tiempo de actividad."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-ddwrt:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-ddwrt/main/cover.png",
+  "categories": ["network"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your DD-WRT router",
+        "fr": "Votre routeur DD-WRT",
+        "de": "Dein DD-WRT-Router",
+        "es": "Su router DD-WRT"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The integration reads the status pages of the web interface (Status → LAN, Wireless, WAN), with the login of the router. It never changes anything on it.",
+        "fr": "L'intégration lit les pages d'état de l'interface web (Statut → LAN, Sans fil, WAN), avec l'identifiant du routeur. Elle n'y modifie jamais rien.",
+        "de": "Die Integration liest die Statusseiten der Weboberfläche (Status → LAN, WLAN, WAN) mit dem Login des Routers, ohne dort je etwas zu ändern.",
+        "es": "La integración lee las páginas de estado de la interfaz web (Estado → LAN, Inalámbrico, WAN) con el usuario del router. Nunca cambia nada en él."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://wiki.dd-wrt.com/wiki/index.php/Main_Page",
+          "label": {
+            "en": "DD-WRT wiki",
+            "fr": "Wiki DD-WRT",
+            "de": "DD-WRT-Wiki",
+            "es": "Wiki de DD-WRT"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "Router address",
+        "fr": "Adresse du routeur",
+        "de": "Adresse des Routers",
+        "es": "Dirección del router"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "description": {
+        "en": "IP address or name of the router, with :port if its web server does not use the default port.",
+        "fr": "Adresse IP ou nom du routeur, avec :port si son serveur web n'utilise pas le port par défaut.",
+        "de": "IP-Adresse oder Name des Routers, mit :Port, wenn sein Webserver nicht den Standardport nutzt.",
+        "es": "Dirección IP o nombre del router, con :puerto si su servidor web no usa el puerto predeterminado."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.1",
+        "fr": "ex. 192.168.1.1",
+        "de": "z. B. 192.168.1.1",
+        "es": "p. ej. 192.168.1.1"
+      },
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "default": ""
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "https",
+      "type": "boolean",
+      "label": {
+        "en": "Use HTTPS",
+        "fr": "Utiliser HTTPS",
+        "de": "HTTPS verwenden",
+        "es": "Usar HTTPS"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "Encrypts the password on your network. Enable HTTPS under Administration → Management first. A router that redirects to HTTPS is followed anyway.",
+        "fr": "Chiffre le mot de passe sur votre réseau. Activez d'abord HTTPS dans Administration → Gestion. Un routeur qui redirige vers HTTPS est suivi de toute façon.",
+        "de": "Verschlüsselt das Passwort in deinem Netzwerk. Aktiviere zuerst HTTPS unter Administration → Verwaltung. Eine Weiterleitung auf HTTPS wird ohnehin befolgt.",
+        "es": "Cifra la contraseña en su red. Active primero HTTPS en Administración → Gestión. Un router que redirige a HTTPS se sigue de todos modos."
+      },
+      "default": false
     },
     {
-      "key": "unit",
+      "key": "allow_self_signed",
+      "type": "boolean",
+      "label": {
+        "en": "Accept a self-signed certificate",
+        "fr": "Accepter un certificat auto-signé",
+        "de": "Selbstsigniertes Zertifikat akzeptieren",
+        "es": "Aceptar un certificado autofirmado"
+      },
+      "description": {
+        "en": "DD-WRT serves HTTPS with a certificate made on the router. Tick it only for your own router.",
+        "fr": "DD-WRT sert HTTPS avec un certificat créé sur le routeur. Ne cochez que pour votre propre routeur.",
+        "de": "DD-WRT bietet HTTPS mit einem auf dem Router erzeugten Zertifikat an. Aktiviere es nur für deinen eigenen Router.",
+        "es": "DD-WRT sirve HTTPS con un certificado creado en el router. Márquelo solo para su propio router."
+      },
+      "default": false
+    },
+    {
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "User name",
+        "fr": "Nom d'utilisateur",
+        "de": "Benutzername",
+        "es": "Nombre de usuario"
+      },
+      "description": {
+        "en": "The login of the web interface (root by default).",
+        "fr": "L'identifiant de l'interface web (root par défaut).",
+        "de": "Der Login der Weboberfläche (standardmäßig root).",
+        "es": "El usuario de la interfaz web (root por defecto)."
+      },
+      "placeholder": {
+        "en": "e.g. root",
+        "fr": "ex. root",
+        "de": "z. B. root",
+        "es": "p. ej. root"
+      },
+      "required": true,
+      "default": "root"
+    },
+    {
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
+      }
+    },
+    {
+      "key": "poll_interval",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often the router is read. The rates are averages over this interval.",
+        "fr": "Fréquence de lecture du routeur. Les débits sont des moyennes sur cet intervalle.",
+        "de": "Wie oft der Router abgefragt wird. Die Raten sind Mittelwerte über dieses Intervall.",
+        "es": "Frecuencia de lectura del router. Los caudales son promedios sobre este intervalo."
+      },
+      "default": "30",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "10",
+          "label": {
+            "en": "10 seconds",
+            "fr": "10 secondes",
+            "de": "10 Sekunden",
+            "es": "10 segundos"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "en": "15 seconds",
+            "fr": "15 secondes",
+            "de": "15 Sekunden",
+            "es": "15 segundos"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+      "key": "wan_interface",
+      "type": "string",
+      "label": {
+        "en": "WAN interface",
+        "fr": "Interface WAN",
+        "de": "WAN-Schnittstelle",
+        "es": "Interfaz WAN"
       },
-      "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "description": {
+        "en": "For the WAN rates: the name shown under Status → Bandwidth, e.g. WAN (eth1). Empty: read from that page.",
+        "fr": "Pour les débits WAN : le nom affiché dans Statut → Bande passante, ex. WAN (eth1). Vide : lu sur cette page.",
+        "de": "Für die WAN-Raten: der Name unter Status → Bandbreite, z. B. WAN (eth1). Leer: von dieser Seite gelesen.",
+        "es": "Para el caudal WAN: el nombre de Estado → Ancho de banda, p. ej. WAN (eth1). Vacío: leído en esa página."
+      },
+      "placeholder": {
+        "en": "e.g. eth1",
+        "fr": "ex. eth1",
+        "de": "z. B. eth1",
+        "es": "p. ej. eth1"
+      },
+      "default": ""
+    },
+    {
+      "key": "presence_section",
+      "type": "section",
+      "label": {
+        "en": "Presence",
+        "fr": "Présence",
+        "de": "Anwesenheit",
+        "es": "Presencia"
+      },
+      "description": {
+        "en": "Add the devices to follow from the Discovery tab: each one becomes a presence sensor, present while the router sees it.",
+        "fr": "Ajoutez les appareils à suivre depuis l'onglet Découverte : chacun devient un capteur de présence, présent tant que le routeur le voit.",
+        "de": "Füge die zu verfolgenden Geräte im Tab „Entdecken“ hinzu: Jedes wird ein Anwesenheitssensor, anwesend, solange der Router es sieht.",
+        "es": "Añada los dispositivos que quiera seguir desde la pestaña Descubrir: cada uno se convierte en un sensor de presencia, presente mientras el router lo ve."
+      }
+    },
+    {
+      "key": "away_delay",
+      "type": "number",
+      "label": {
+        "en": "Departure delay (minutes)",
+        "fr": "Délai de départ (minutes)",
+        "de": "Abwesenheitsverzögerung (Minuten)",
+        "es": "Retardo de salida (minutos)"
+      },
+      "description": {
+        "en": "A device no longer seen counts as away only after this delay: a phone asleep leaves the Wi-Fi for a few minutes.",
+        "fr": "Un appareil qui n'est plus vu ne compte comme absent qu'après ce délai : un téléphone en veille quitte le Wi-Fi quelques minutes.",
+        "de": "Ein nicht mehr gesehenes Gerät gilt erst nach dieser Verzögerung als abwesend: Ein schlafendes Handy verlässt das WLAN für ein paar Minuten.",
+        "es": "Un dispositivo que ya no se ve solo cuenta como ausente tras este retardo: un teléfono en reposo deja el Wi-Fi unos minutos."
+      },
+      "default": 5,
+      "min": 0,
+      "max": 60
+    },
+    {
+      "key": "presence_arp",
+      "type": "boolean",
+      "label": {
+        "en": "Count the ARP table as present",
+        "fr": "Compter la table ARP comme présent",
+        "de": "ARP-Tabelle als anwesend zählen",
+        "es": "Contar la tabla ARP como presente"
+      },
+      "description": {
+        "en": "For wired devices only: Linux can keep an entry long after the device left. Untick it to follow phones by their Wi-Fi.",
+        "fr": "Pour les appareils filaires seulement : Linux peut garder une entrée longtemps après le départ. Les téléphones se suivent par le Wi-Fi.",
+        "de": "Nur für kabelgebundene Geräte: Linux kann einen Eintrag lange nach dem Weggang behalten. Handys verfolgst du über das WLAN.",
+        "es": "Solo para dispositivos con cable: Linux puede guardar una entrada mucho después de la salida. Los teléfonos se siguen por el Wi-Fi."
+      },
+      "default": false
+    },
+    {
+      "key": "presence_dhcp",
+      "type": "boolean",
+      "label": {
+        "en": "Count a DHCP lease as present",
+        "fr": "Compter un bail DHCP comme présent",
+        "de": "DHCP-Lease als anwesend zählen",
+        "es": "Contar una concesión DHCP como presente"
+      },
+      "description": {
+        "en": "A lease lasts until it expires (a day by default), long after the device left: tick it only for devices nothing else sees.",
+        "fr": "Un bail dure jusqu'à son expiration (un jour par défaut), bien après le départ de l'appareil : ne cochez que pour des appareils que rien d'autre ne voit.",
+        "de": "Ein Lease gilt bis zu seinem Ablauf (standardmäßig ein Tag), lange nachdem das Gerät weg ist: Aktiviere es nur für Geräte, die sonst nichts sieht.",
+        "es": "Una concesión dura hasta que caduca (un día por defecto), mucho después de que el dispositivo se fue: márquelo solo para dispositivos que nada más ve."
+      },
+      "default": false
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the names",
+        "fr": "Langue des noms",
+        "de": "Sprache der Namen",
+        "es": "Idioma de los nombres"
+      },
+      "description": {
+        "en": "Language of the device and feature names, set when a device is added to Gladys.",
+        "fr": "Langue des noms d'appareils et de fonctionnalités, fixés quand un appareil est ajouté à Gladys.",
+        "de": "Sprache der Geräte- und Funktionsnamen, festgelegt, wenn ein Gerät zu Gladys hinzugefügt wird.",
+        "es": "Idioma de los nombres de dispositivos y funciones, fijados cuando se añade un dispositivo a Gladys."
+      },
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "English",
+            "de": "English",
+            "es": "English"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "Français",
+            "fr": "Français",
+            "de": "Français",
+            "es": "Français"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "Deutsch",
+            "fr": "Deutsch",
+            "de": "Deutsch",
+            "es": "Deutsch"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Español",
+            "fr": "Español",
+            "de": "Español",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "device_arrived",
+      "label": {
+        "en": "Followed device arrived",
+        "fr": "Appareil suivi arrivé",
+        "de": "Verfolgtes Gerät angekommen",
+        "es": "Dispositivo seguido llegado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A device followed as a presence sensor is seen again by the router. Leave the device empty for any of them.",
+        "fr": "Un appareil suivi comme capteur de présence est de nouveau vu par le routeur. Laissez l'appareil vide pour n'importe lequel.",
+        "de": "Ein als Anwesenheitssensor verfolgtes Gerät wird vom Router wieder gesehen. Lass das Gerät leer für jedes beliebige.",
+        "es": "Un dispositivo seguido como sensor de presencia vuelve a ser visto por el router. Deje el dispositivo vacío para cualquiera."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Device",
+            "fr": "Appareil",
+            "de": "Gerät",
+            "es": "Dispositivo"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Device name",
+            "fr": "Nom de l'appareil",
+            "de": "Gerätename",
+            "es": "Nombre del dispositivo"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "mac",
+          "type": "string",
+          "label": {
+            "en": "MAC address",
+            "fr": "Adresse MAC",
+            "de": "MAC-Adresse",
+            "es": "Dirección MAC"
+          }
+        },
+        {
+          "key": "ip",
+          "type": "string",
+          "label": {
+            "en": "IP address",
+            "fr": "Adresse IP",
+            "de": "IP-Adresse",
+            "es": "Dirección IP"
+          }
+        }
+      ]
+    },
+    {
+      "key": "device_left",
+      "label": {
+        "en": "Followed device left",
+        "fr": "Appareil suivi parti",
+        "de": "Verfolgtes Gerät gegangen",
+        "es": "Dispositivo seguido salido"
+      },
+      "description": {
+        "en": "A device followed as a presence sensor is away: not seen for the departure delay. Leave the device empty for any of them.",
+        "fr": "Un appareil suivi comme capteur de présence est absent : pas vu pendant le délai de départ. Laissez l'appareil vide pour n'importe lequel.",
+        "de": "Ein als Anwesenheitssensor verfolgtes Gerät ist abwesend: während der Abwesenheitsverzögerung nicht gesehen. Lass das Gerät leer für jedes beliebige.",
+        "es": "Un dispositivo seguido como sensor de presencia está ausente: no visto durante el retardo de salida. Deje el dispositivo vacío para cualquiera."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Device",
+            "fr": "Appareil",
+            "de": "Gerät",
+            "es": "Dispositivo"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Device name",
+            "fr": "Nom de l'appareil",
+            "de": "Gerätename",
+            "es": "Nombre del dispositivo"
+          }
+        },
+        {
+          "key": "mac",
+          "type": "string",
+          "label": {
+            "en": "MAC address",
+            "fr": "Adresse MAC",
+            "de": "MAC-Adresse",
+            "es": "Dirección MAC"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unknown_device_connected",
+      "label": {
+        "en": "Unknown device connected",
+        "fr": "Appareil inconnu connecté",
+        "de": "Unbekanntes Gerät verbunden",
+        "es": "Dispositivo desconocido conectado"
+      },
+      "description": {
+        "en": "A MAC address never seen before joined the Wi-Fi or got a DHCP lease from the router.",
+        "fr": "Une adresse MAC jamais vue s'est connectée au Wi-Fi ou a obtenu un bail DHCP du routeur.",
+        "de": "Eine nie gesehene MAC-Adresse hat sich mit dem WLAN verbunden oder ein DHCP-Lease vom Router erhalten.",
+        "es": "Una dirección MAC nunca vista se ha unido al Wi-Fi o ha obtenido una concesión DHCP del router."
+      },
+      "fields": [
+        {
+          "key": "source",
+          "type": "select",
+          "label": {
+            "en": "Seen through",
+            "fr": "Vu par",
+            "de": "Gesehen über",
+            "es": "Visto por"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "wifi",
+              "label": {
+                "en": "Wi-Fi",
+                "fr": "Wi-Fi",
+                "de": "WLAN",
+                "es": "Wi-Fi"
+              }
+            },
+            {
+              "value": "dhcp",
+              "label": {
+                "en": "DHCP lease",
+                "fr": "Bail DHCP",
+                "de": "DHCP-Lease",
+                "es": "Concesión DHCP"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "mac",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "MAC address",
+            "fr": "Adresse MAC",
+            "de": "MAC-Adresse",
+            "es": "Dirección MAC"
+          }
+        },
+        {
+          "key": "ip",
+          "type": "string",
+          "label": {
+            "en": "IP address",
+            "fr": "Adresse IP",
+            "de": "IP-Adresse",
+            "es": "Dirección IP"
+          }
+        },
+        {
+          "key": "host_name",
+          "type": "string",
+          "label": {
+            "en": "Host name",
+            "fr": "Nom d'hôte",
+            "de": "Hostname",
+            "es": "Nombre de host"
+          }
+        },
+        {
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Seen through",
+            "fr": "Vu par",
+            "de": "Gesehen über",
+            "es": "Visto por"
+          }
+        },
+        {
+          "key": "interface",
+          "type": "string",
+          "label": {
+            "en": "Wi-Fi interface",
+            "fr": "Interface Wi-Fi",
+            "de": "WLAN-Schnittstelle",
+            "es": "Interfaz Wi-Fi"
+          }
         }
       ]
-    }
-  ],
-  "scene_actions": [
+    },
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "wan_down",
+      "label": {
+        "en": "WAN link down",
+        "fr": "Lien WAN coupé",
+        "de": "WAN-Verbindung getrennt",
+        "es": "Enlace WAN cortado"
       },
-      "timeout_seconds": 15,
-      "fields": [
+      "description": {
+        "en": "The WAN of the router lost its address (cable, fibre, PPPoE session, 4G).",
+        "fr": "Le WAN du routeur a perdu son adresse (câble, fibre, session PPPoE, 4G).",
+        "de": "Das WAN des Routers hat seine Adresse verloren (Kabel, Glasfaser, PPPoE-Sitzung, 4G).",
+        "es": "La WAN del router ha perdido su dirección (cable, fibra, sesión PPPoE, 4G)."
+      }
+    },
+    {
+      "key": "wan_up",
+      "label": {
+        "en": "WAN link restored",
+        "fr": "Lien WAN rétabli",
+        "de": "WAN-Verbindung wiederhergestellt",
+        "es": "Enlace WAN restablecido"
+      },
+      "description": {
+        "en": "The WAN that was down has an address again, with the length of the outage.",
+        "fr": "Le WAN coupé a de nouveau une adresse, avec la durée de la coupure.",
+        "de": "Das ausgefallene WAN hat wieder eine Adresse, mit der Dauer des Ausfalls.",
+        "es": "La WAN cortada vuelve a tener dirección, con la duración del corte."
+      },
+      "variables": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
-      "outputs": [
-        {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "down_minutes",
+          "type": "number",
+          "label": {
+            "en": "Outage length (minutes)",
+            "fr": "Durée de la coupure (minutes)",
+            "de": "Dauer des Ausfalls (Minuten)",
+            "es": "Duración del corte (minutos)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
+      "key": "router",
+      "label": {
+        "en": "DD-WRT router",
+        "fr": "Routeur DD-WRT",
+        "de": "DD-WRT-Router",
+        "es": "Router DD-WRT"
+      },
       "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+        "en": "Load, WAN rates and link, Wi-Fi clients and uptime of the router.",
+        "fr": "Charge, débits et lien WAN, clients Wi-Fi et temps de fonctionnement du routeur.",
+        "de": "Last, WAN-Raten und -Verbindung, WLAN-Clients und Betriebszeit des Routers.",
+        "es": "Carga, caudal y enlace WAN, clientes Wi-Fi y tiempo de actividad del router."
       },
       "icon": "activity",
-      "action_timeout_seconds": 15
+      "settings": [
+        {
+          "key": "hide",
+          "type": "multi_select",
+          "label": {
+            "en": "Hide",
+            "fr": "Masquer",
+            "de": "Ausblenden",
+            "es": "Ocultar"
+          },
+          "options": [
+            {
+              "value": "load",
+              "label": {
+                "en": "Load",
+                "fr": "Charge",
+                "de": "Last",
+                "es": "Carga"
+              }
+            },
+            {
+              "value": "rates",
+              "label": {
+                "en": "WAN rates",
+                "fr": "Débits WAN",
+                "de": "WAN-Raten",
+                "es": "Caudal WAN"
+              }
+            },
+            {
+              "value": "wifi",
+              "label": {
+                "en": "Wi-Fi clients",
+                "fr": "Clients Wi-Fi",
+                "de": "WLAN-Clients",
+                "es": "Clientes Wi-Fi"
+              }
+            },
+            {
+              "value": "wan",
+              "label": {
+                "en": "WAN link",
+                "fr": "Lien WAN",
+                "de": "WAN-Verbindung",
+                "es": "Enlace WAN"
+              }
+            },
+            {
+              "value": "uptime",
+              "label": {
+                "en": "Uptime",
+                "fr": "Temps de fonctionnement",
+                "de": "Betriebszeit",
+                "es": "Tiempo de funcionamiento"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "presence",
+      "label": {
+        "en": "Devices at home",
+        "fr": "Appareils présents",
+        "de": "Geräte zu Hause",
+        "es": "Dispositivos en casa"
+      },
+      "description": {
+        "en": "The devices followed as presence sensors, present first.",
+        "fr": "Les appareils suivis comme capteurs de présence, présents d'abord.",
+        "de": "Die als Anwesenheitssensoren verfolgten Geräte, anwesende zuerst.",
+        "es": "Los dispositivos seguidos como sensores de presencia, presentes primero."
+      },
+      "icon": "users",
+      "settings": [
+        {
+          "key": "show",
+          "type": "select",
+          "label": {
+            "en": "Show",
+            "fr": "Afficher",
+            "de": "Anzeigen",
+            "es": "Mostrar"
+          },
+          "default": "all",
+          "options": [
+            {
+              "value": "all",
+              "label": {
+                "en": "All followed devices",
+                "fr": "Tous les appareils suivis",
+                "de": "Alle verfolgten Geräte",
+                "es": "Todos los dispositivos seguidos"
+              }
+            },
+            {
+              "value": "present",
+              "label": {
+                "en": "Present devices only",
+                "fr": "Appareils présents seulement",
+                "de": "Nur anwesende Geräte",
+                "es": "Solo dispositivos presentes"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
