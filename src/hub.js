@@ -64,6 +64,8 @@ export const HUB_TIMINGS = {
   // Any other unchanged value is published again this often, so Gladys never
   // shows it as "no recent value".
   heartbeatMs: 6 * 60 * 60_000,
+  // The WAN interface not found on the bandwidth page is looked for again this often.
+  wanDetectionMs: 60 * 60_000,
   // A client seen this long ago leaves the discovery list.
   clientMemoryMs: 7 * 24 * 60 * 60_000,
 };
@@ -143,7 +145,11 @@ export class DdwrtHub {
     };
     this.wanInterface = null;
     this.wanDetected = false;
+    this.wanDetectedAt = 0;
     this.counters = null;
+    // Time of the last reading that showed the presence (null: none yet).
+    this.presenceReadAt = null;
+    this.presenceInterrupted = false;
     this.wanDownSince = null;
     this.clients = new Map();
     this.lastClients = new Map();
@@ -214,8 +220,11 @@ export class DdwrtHub {
     this.presence.awayDelayMs = config.awayDelayMs;
     // The presence options or the names may have changed.
     this.discoveryKey = null;
-    await this.pollAll();
-    this.schedulePoll();
+    try {
+      await this.pollAll();
+    } finally {
+      this.schedulePoll();
+    }
   }
 
   async stop() {
@@ -278,11 +287,15 @@ export class DdwrtHub {
         request: this.seams.request,
         timeoutMs: this.seams.timeoutMs,
       });
-      if (!this.wanDetected) {
+      const retryDetection =
+        !this.wanInterface && this.now() - this.wanDetectedAt >= this.timings.wanDetectionMs;
+      if (!this.wanDetected || retryDetection) {
         // The interface whose counters give the WAN rates: the configured
-        // one, else the one the bandwidth page names (once per session).
+        // one, else the one the bandwidth page names (once per session, again
+        // every hour while it is not found).
         this.wanInterface = this.config.wanInterface ?? (await this.client.detectWanInterface());
         this.wanDetected = true;
+        this.wanDetectedAt = this.now();
       }
       reading = await this.client.read({ wanInterface: this.wanInterface });
       reading.at = this.now();
@@ -311,6 +324,10 @@ export class DdwrtHub {
     } else {
       logger.debug(`${this.label()}: ${err.message} (again)`);
     }
+    // The next rate must not average over the outage.
+    this.counters = null;
+    // Nor does the outage count in the departure delay.
+    this.presenceInterrupted = true;
     if (err.kind === ERROR_KINDS.AUTH) {
       this.retryAfter = this.now() + this.timings.authRetryMs;
     }
@@ -342,6 +359,7 @@ export class DdwrtHub {
       host: this.config.host,
       mac: reading.lanMac,
       wireless: Boolean(this.router?.wireless || reading.wireless),
+      wirelessBefore: Boolean(this.router?.wireless),
       wan: Boolean(this.router?.wan || reading.wan?.enabled),
       rates: Boolean(this.router?.rates || (reading.wan?.enabled && reading.wan?.counters)),
     };
@@ -372,9 +390,11 @@ export class DdwrtHub {
     // The router's own interfaces are not clients, nor the WAN side (the ISP
     // box) of the ARP table.
     const ignore = new Set([reading.lanMac].filter(Boolean));
-    if (this.wanInterface) {
-      reading.arp = reading.arp.filter((entry) => entry.ifname !== this.wanInterface);
-    }
+    reading.arp = reading.arp.filter(
+      (entry) =>
+        !(this.wanInterface && entry.ifname === this.wanInterface) &&
+        !(reading.wan?.gateway && entry.ip === reading.wan.gateway),
+    );
     const clients = collectClients(reading, {
       arp: this.config.presenceArp,
       dhcp: this.config.presenceDhcp,
@@ -410,8 +430,22 @@ export class DdwrtHub {
       widgetsChanged.add(WIDGET_KEYS.ROUTER);
     }
 
+    // The presence counts only the time the router could be read: after an
+    // outage (a reboot), the phones still reassociating are not sent away.
+    // A router that has a Wi-Fi client list but did not give it this time
+    // tells nothing about the Wi-Fi clients: the presence waits.
+    let changed = [];
     const before = new Map(this.followedClients().map((mac) => [mac, this.presence.presence(mac)]));
-    const changed = this.presence.update(this.followedClients(), clients);
+    if (reading.wireless || !this.router.wirelessBefore) {
+      if (this.presenceInterrupted && this.presenceReadAt !== null) {
+        this.presence.shift(now - this.presenceReadAt);
+      }
+      this.presenceInterrupted = false;
+      this.presenceReadAt = now;
+      changed = this.presence.update(this.followedClients(), clients);
+    } else {
+      this.presenceInterrupted = true;
+    }
     if (changed.length > 0) {
       widgetsChanged.add(WIDGET_KEYS.PRESENCE);
     }
@@ -431,8 +465,12 @@ export class DdwrtHub {
 
   async applyWan(reading, widgetsChanged) {
     const now = reading.at;
-    const wan = reading.wan;
     const before = this.snapshot.wan;
+    if (reading.wan === null && reading.gaps.some((gap) => gap.what === 'internet')) {
+      // The Internet page did not answer this time: the WAN stays as it was.
+      return;
+    }
+    const wan = reading.wan;
     if (!wan?.enabled) {
       this.snapshot.wan = wan ? { ...wan, download: null, upload: null } : null;
       this.counters = null;
@@ -450,8 +488,17 @@ export class DdwrtHub {
     } else {
       if (counters && previous) {
         const seconds = (now - previous.at) / 1000;
-        const rx = counters.rxBytes - previous.rx;
-        const tx = counters.txBytes - previous.tx;
+        // /proc/net/dev counters are 32 bits on many routers: one wrap is
+        // read as such when it gives a plausible rate.
+        const delta = (after, before) => {
+          const raw = after - before;
+          const wrapped = raw + 2 ** 32;
+          return raw < 0 && before < 2 ** 32 && (wrapped * 8) / seconds / 1e6 < 10_000
+            ? wrapped
+            : raw;
+        };
+        const rx = delta(counters.rxBytes, previous.rx);
+        const tx = delta(counters.txBytes, previous.tx);
         // A counter that went back (reboot, new PPPoE session) gives no rate this time.
         download = rx >= 0 ? round((rx * 8) / seconds / 1e6, 2) : null;
         upload = tx >= 0 ? round((tx * 8) / seconds / 1e6, 2) : null;
@@ -663,8 +710,12 @@ export class DdwrtHub {
     }
     const parsed = parseDeviceId(this.gladys, device.external_id);
     if (parsed?.type === DEVICE_TYPES.CLIENT && this.snapshot.reachable) {
-      // Follow it at once, from the last reading.
-      this.presence.update(this.followedClients(), this.lastClients);
+      // Follow it at once, from the last reading (only this one: the others
+      // keep their own transitions, with their scene events).
+      const mac = normalizeMac(paramOf(device, 'MAC_ADDRESS')) ?? normalizeMac(parsed.id);
+      if (mac) {
+        this.presence.update([mac], this.lastClients);
+      }
     }
     await this.publishStates();
     if (parsed) {

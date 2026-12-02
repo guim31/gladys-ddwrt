@@ -37,6 +37,7 @@ test('a reading of a recent build: identity, clients, WAN, counters', async () =
     proto: 'dhcp',
     enabled: true,
     up: true,
+    gateway: '198.51.100.1',
     counters: { rxBytes: 812345678, txBytes: 98765432 },
   });
   assert.deepEqual(reading.gaps, []);

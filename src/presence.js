@@ -138,6 +138,16 @@ export class PresenceTracker {
     return changed;
   }
 
+  /** The router could not be read for `ms`: that time does not count in the delay. */
+  shift(ms) {
+    this.startedAt += ms;
+    for (const record of this.records.values()) {
+      if (record.lastSeen !== null) {
+        record.lastSeen += ms;
+      }
+    }
+  }
+
   /** 1, 0, or null while unknown (not seen since the start, delay not over). */
   presence(mac) {
     return this.records.get(mac)?.present ?? null;

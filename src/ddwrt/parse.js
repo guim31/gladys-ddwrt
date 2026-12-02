@@ -14,6 +14,9 @@
 // -----------------------------------------------------------------------------
 
 const MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i;
+// A MAC masked by the "Mask MAC" option (some octets replaced by x): a record
+// start all the same, then dropped.
+const MAC_SHAPE = /^[0-9a-fx]{2}(:[0-9a-fx]{2}){5}$/i;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
 /** `aa:bb:cc:dd:ee:ff`, `AA-BB-…` → `AA:BB:CC:DD:EE:FF`, else null (masked or zero MACs too). */
@@ -76,7 +79,7 @@ export function quotedFields(value) {
 function records(fields, { macOffset = 0 } = {}) {
   const starts = [];
   fields.forEach((field, index) => {
-    if (MAC.test(field) && index >= macOffset) {
+    if (MAC_SHAPE.test(field) && index >= macOffset) {
       starts.push(index);
     }
   });
@@ -87,8 +90,24 @@ function records(fields, { macOffset = 0 } = {}) {
   }));
 }
 
+// dnsmasq writes `*` for a lease without name, and ej_dumpleases writes the
+// translation of "unknown" in the language of the router.
+const UNKNOWN_NAMES = new Set([
+  'unknown',
+  'inconnu',
+  'unbekannt',
+  'desconocido',
+  'sconosciuto',
+  'onbekend',
+  'desconhecido',
+  'nieznany',
+]);
 const hostName = (value) =>
-  typeof value === 'string' && value !== '' && value !== '*' ? value.slice(0, 63) : null;
+  typeof value === 'string' &&
+  /^[\p{L}\p{N}][\p{L}\p{N}._-]{0,62}$/u.test(value) &&
+  !UNKNOWN_NAMES.has(value.toLowerCase())
+    ? value
+    : null;
 
 /**
  * The DHCP leases (`dhcp_leases` of Status_Lan.live.asp):
@@ -210,7 +229,12 @@ export function parseWan(pairs) {
   const proto = (pairs.get('wan_shortproto') ?? '').trim().toLowerCase() || null;
   const ip = ipv4(pairs.get('wan_ipaddr'));
   const enabled = proto !== null && proto !== 'disabled';
-  return { proto, enabled, up: enabled ? ip !== null : null };
+  return {
+    proto,
+    enabled,
+    up: enabled ? ip !== null : null,
+    gateway: ipv4(pairs.get('wan_gateway')),
+  };
 }
 
 /**

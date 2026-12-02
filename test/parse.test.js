@@ -108,6 +108,7 @@ test('the WAN link is read from the address, not from the translated status', ()
     proto: 'dhcp',
     enabled: true,
     up: true,
+    gateway: '198.51.100.1',
   });
   const { router } = pages('broadcom-r14929-pppoe');
   router.wanDown();
@@ -115,11 +116,13 @@ test('the WAN link is read from the address, not from the translated status', ()
     proto: 'pppoe',
     enabled: true,
     up: false,
+    gateway: '198.51.100.1',
   });
   assert.deepEqual(parseWan(new Map([['wan_shortproto', 'disabled']])), {
     proto: 'disabled',
     enabled: false,
     up: null,
+    gateway: null,
   });
 });
 
@@ -142,4 +145,23 @@ test('addresses: MAC normalized, 0.0.0.0 and junk refused', () => {
   assert.equal(ipv4('0.0.0.0'), null);
   assert.equal(ipv4('300.1.1.1'), null);
   assert.equal(ipv4(' 198.51.100.7 '), '198.51.100.7');
+});
+
+test('a lease without name: "*" or the translated "unknown" is no name', () => {
+  const leases = parseLeases(
+    "'Inconnu','192.0.2.7','02:11:22:33:44:57','1:00:00','7','N/A','','*','192.0.2.8','02:11:22:33:44:58','1:00:00','8','N/A',''",
+  );
+  assert.deepEqual(
+    leases.map((lease) => lease.hostName),
+    [null, null],
+  );
+});
+
+test('a masked MAC still ends the record before it', () => {
+  const value =
+    "'02:11:22:33:44:01','','wlan0','1:00:00','1M','1M','HT20','-50','-95','45','1000','0','0','0','0','0','0','0','0','','wlan0'," +
+    "'xx:xx:xx:xx:44:02','','wlan1','1:00:00','1M','1M','HT20','-60','-95','35','800','0','0','0','0','0','0','0','0','','wlan1'";
+  assert.deepEqual(parseStations(value), [
+    { mac: '02:11:22:33:44:01', ifname: 'wlan0', signal: -50 },
+  ]);
 });

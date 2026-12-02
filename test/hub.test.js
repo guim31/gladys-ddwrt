@@ -245,3 +245,44 @@ test('the language of the names follows the configuration', async (t) => {
     ],
   );
 });
+
+test('a router reboot longer than the delay sends nobody away', async (t) => {
+  const w = await world(t, { config: baseConfig({ away_delay: 5 }) });
+  await createAll(w);
+  w.network.down.add('192.0.2.1');
+  await later(w, 8);
+  w.network.down.delete('192.0.2.1');
+  w.router.leave(ALICE); // still reassociating
+  await later(w, 1);
+  assert.equal(w.fake.lastState(ids(w.gladys).client(ALICE).feature('presence')), 1);
+  assert.equal(events(w, 'device_left').length, 0);
+  await later(w, 5);
+  assert.equal(w.fake.lastState(ids(w.gladys).client(ALICE).feature('presence')), 0);
+});
+
+test('a Wi-Fi page that does not answer is no departure', async (t) => {
+  const w = await world(t, { config: baseConfig({ away_delay: 1 }) });
+  await createAll(w);
+  const page = w.router.page.bind(w.router);
+  w.router.page = (path) => (path === '/Status_Wireless.live.asp' ? null : page(path));
+  await later(w, 5);
+  await later(w, 5);
+  assert.equal(w.fake.lastState(ids(w.gladys).client(ALICE).feature('presence')), 1);
+  assert.equal(events(w, 'device_left').length, 0);
+});
+
+test('32-bit counters that wrap still give a rate', async (t) => {
+  const w = await world(t);
+  await createAll(w);
+  w.router.model.netdev.rx = 2 ** 32 - 1_000_000;
+  await later(w, 1);
+  w.router.model.netdev.rx = 6_500_000; // wrapped: 7.5 MB in a minute
+  await later(w, 1);
+  assert.equal(w.fake.lastState(ids(w.gladys).router().feature('wan_download')), 1);
+});
+
+test('the WAN gateway of the ARP table is no client', async (t) => {
+  const router = new FakeDdwrt({ bandwidthTable: false });
+  const w = await world(t, { router, config: baseConfig({ presence_arp: true }) });
+  assert.ok(!w.fake.discoveredDevices.some((d) => d.name.includes('02:AA:BB')));
+});
