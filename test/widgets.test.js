@@ -1,77 +1,113 @@
+// -----------------------------------------------------------------------------
+// The dashboard widgets (src/widgets.js): every content passes the SDK
+// validator (vocabulary and budget of the core) in every language and state,
+// each block can be hidden, and the presence widget shows the Gladys names.
+// (Adapted from guim31/gladys-openwrt.)
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { ROUTER_BLOCKS, shortDuration } from '../src/widgets.js';
+import { baseConfig, createAll, createWorld, later } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const LANGS = ['en', 'fr', 'de', 'es'];
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+async function world(t, options = {}) {
+  const w = await createWorld(options);
+  t.after(() => w.app.stop());
+  return w;
+}
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
+async function content(w, key, { settings = {}, language = 'en' } = {}) {
+  const ack = await w.fake.widgetGet(key, { settings, language, units: 'metric' });
+  assert.equal(ack.success, true, ack.error);
+  const result = ack.data.content;
+  assert.deepEqual(validateWidgetContent(result), [], `${key} (${language}) is valid`);
+  return result;
+}
 
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
+const types = (result) => result.components.map((component) => component.type);
+
+test('router: load, rates, Wi-Fi clients, WAN and uptime, in every language', async (t) => {
+  const w = await world(t);
+  w.router.traffic(7_500_000, 750_000);
+  await later(w, 1);
+  for (const language of LANGS) {
+    const result = await content(w, 'router', { language });
+    assert.deepEqual(types(result), ['value', 'value', 'value', 'value', 'status']);
+    assert.equal(result.components[1].value, '1.0');
+    assert.equal(result.components[3].value, 3);
   }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
-  );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
-});
-
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+  const status = (await content(w, 'router', { language: 'fr' })).components.at(-1);
+  assert.deepEqual(
+    status.items.map((item) => [item.label, item.value]),
+    [
+      ['WAN', 'Connecté'],
+      ['Allumé depuis', '3 j 4 h'],
+    ],
   );
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('router: every block can be hidden', async (t) => {
+  const w = await world(t);
+  const all = await content(w, 'router', { settings: { hide: [...ROUTER_BLOCKS] } });
+  assert.deepEqual(types(all), ['text'], 'the router name stays');
+  const noRates = await content(w, 'router', { settings: { hide: ['rates'] } });
+  assert.ok(!noRates.components.some((c) => c.unit === 'Mbit/s'));
+});
+
+test('router: no address, a refused password, unreachable', async (t) => {
+  const empty = await world(t, { config: { host: '' } });
+  assert.match((await content(empty, 'router')).components[0].text, /Enter the address/);
+  const refused = await world(t, { config: baseConfig({ password: 'wrong-password-1' }) });
+  const result = await content(refused, 'router', { language: 'de' });
+  assert.deepEqual(types(result), ['text', 'status']);
+  assert.equal(result.components[1].items[0].value, 'Fehler');
+  const w = await world(t);
+  w.network.down.add('192.0.2.1');
+  await later(w, 1);
+  assert.equal((await content(w, 'router')).components[1].items[0].value, 'Unreachable');
+});
+
+test('presence: Gladys names, present first, away with the time since, the filter', async (t) => {
+  const w = await world(t, { config: baseConfig({ away_delay: 0 }) });
+  assert.match((await content(w, 'presence')).components[0].text, /No device followed/);
+  await createAll(w, (d) => d.name !== 'DD-WRT 192.0.2.1');
+  const alice = w.gladys.devices.find((d) => d.name === 'phone-alice');
+  alice.name = "Alice's phone";
+  await w.fake.deviceUpdated(alice);
+  w.router.leave('02:11:22:33:44:02');
+  await later(w, 1);
+  await later(w, 120);
+  w.router.model.stations = w.router.model.stations.filter((s) => s.mac !== '02:11:22:33:44:01');
+  w.router.join({ mac: '02:11:22:33:44:01', ifname: 'wlan0', signal: -50, noise: -95 });
+  await later(w, 1);
+  const result = await content(w, 'presence', { language: 'fr' });
+  assert.equal(result.components[0].value, 2);
+  const rows = result.components.at(-1).items.map((item) => [item.label, item.value]);
+  assert.deepEqual(rows[0], ["Alice's phone", 'Présent']);
+  assert.ok(rows.some(([label, value]) => label === 'laptop-bob' && value === 'Absent · 2 h'));
+  const present = await content(w, 'presence', { settings: { show: 'present' } });
+  assert.ok(present.components.at(-1).items.every((item) => item.value === 'Present'));
+  for (const language of LANGS) {
+    await content(w, 'presence', { language });
+  }
+});
+
+test('presence: the router unreachable is said, nobody is sent away', async (t) => {
+  const w = await world(t, { config: baseConfig({ away_delay: 1 }) });
+  await createAll(w);
+  w.network.down.add('192.0.2.1');
+  await later(w, 10);
+  const result = await content(w, 'presence');
+  assert.deepEqual(types(result).slice(0, 2), ['value', 'text']);
+  assert.match(result.components[1].text, /Unreachable/);
+});
+
+test('short durations', () => {
+  assert.equal(shortDuration(59, 'en'), '0 min');
+  assert.equal(shortDuration(3 * 3600, 'fr'), '3 h');
+  assert.equal(shortDuration(2 * 86400 + 3600, 'de'), '2 T 1 h');
+  assert.equal(shortDuration(86400, 'es'), '1 d');
 });

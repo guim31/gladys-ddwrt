@@ -31,16 +31,22 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (src/app.js does the registering)
+src/app.js                        registers every handler on a GladysIntegration or the fake Gladys
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/hub.js                        the reading timer, states, scene events, connection test
+src/devices.js                    router and client devices: ids, features, names
+src/presence.js                   clients of a reading, departure delay
+src/ddwrt/client.js               GETs of the status pages (basic auth, HTTPS redirect)
+src/ddwrt/parse.js                readers of the .live.asp pages, fetchif.cgi, bandwidth page
+src/ddwrt/errors.js               error kinds (unreachable, tls, not_ddwrt, auth, protocol)
+src/ddwrt/http.js                 the HTTP(S) GET of the client (test seam)
+src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/texts.js                      the four-language messages of the code, ActionFailure
+src/store.js                      /data/ddwrt-state.json (MACs already seen)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys, same sections
+test/                             node --test, SDK fake Gladys + test/helpers/fakeDdwrt.js
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,8 +84,8 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** is in four languages (en, fr, de, es): action messages,
+  manifest texts, widgets, feature names and `docs/{en,fr,de,es}.md`, in sync.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +265,31 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Intégration DD-WRT (02/12/2026)
+
+Développée **sans routeur** : le faux DD-WRT (`test/helpers/fakeDdwrt.js`) écrit ses pages avec les chaînes
+de format des sources de DD-WRT (miroir `mirror/dd-wrt`, `src/router/httpd/visuals/` : `dhcp.c`
+`ej_dumpleases`, `arp.c` `ej_dumparptable`, `wireless_madwifiath9k.c` / `wireless_broadcom.c`
+`ej_active_wireless`, `dd-wrt.c` `ej_get_uptime`, `base.c` `do_fetchif` ; gabarits
+`src/router/kromo/dd-wrt/*.live.asp`). L'intégration HA `ddwrt` (Apache-2.0) suppose 5 champs par bail :
+faux depuis longtemps (7 aujourd'hui).
+
+- **Format** : chaque page `.live.asp` est une suite de `{clé::valeur}`. Les tables sont des listes plates
+  `'a','b',…` dont la longueur d'enregistrement varie selon la version (clients Wi-Fi : 21 champs
+  aujourd'hui, 9 ou 10 autrefois ; ARP : 8 ou 4 ; baux : 7 ou 5). On coupe donc à chaque champ qui est une
+  MAC : nom d'hôte et IP la précèdent (baux, ARP), le signal est le premier entier négatif qui la suit,
+  l'interface est le dernier champ du format long, le deuxième de l'ancien.
+- **MAC** : minuscules dans les baux, majuscules dans l'ARP et le Wi-Fi ; l'option « Mask MAC » remplace
+  des octets par `x` (client ignoré). Nom d'hôte inconnu = `*`.
+- **Statut WAN traduit** (`wan_status` vient de `live_translate`) : le lien se lit sur `wan_ipaddr`
+  (0.0.0.0 = coupé) ; `wan_shortproto` `disabled` = pas de WAN (point d'accès).
+- **Débits** : `fetchif.cgi?<ifname>` renvoie une date puis les lignes de `/proc/net/dev` qui
+  **contiennent** `<ifname>:` (`veth1:` répond à `eth1`) : comparer le nom exact. Le nom de l'interface WAN
+  n'est sur aucune page live : lu une fois par session sur `Status_Bandwidth.asp` (colonne `WAN (…)` de la
+  table, `graph_if.svg?<ifname>`), sinon saisi. `ttraff_in/out` (Mio par mois) trop grossiers.
+- **ARP** : `dumparptable` lit `/proc/net/arp` sans filtre d'état (entrées STALE comprises) et contient le
+  côté WAN (box) : présence ARP en option désactivée par défaut, entrées de l'interface WAN écartées.
+- **Uptime** : `" 10:05:32 up 3 days, 4:04,  load average: …"` ou `"up 12 min,"`, à la minute près.
+- Aucun envoi à `apply.cgi` : pas de commande (les formulaires récents exigent une clé de session
+  invérifiable sans matériel).
